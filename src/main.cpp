@@ -35,6 +35,7 @@ bool GetCompatValue(const char* str, UINT64* pValue)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------------
+#ifndef SCORPI_D3D11ON12_STATIC
 extern "C" extern BOOL WINAPI DllMain(
     HINSTANCE hInstance,
     UINT dwReason,
@@ -58,3 +59,4 @@ extern "C" extern BOOL WINAPI DllMain(
 
     return TRUE;
 }
+#endif

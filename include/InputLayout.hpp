@@ -21,5 +21,6 @@ namespace D3D11On12
     public:
         std::vector<UINT> m_Registers;
         std::vector<D3D12_INPUT_ELEMENT_DESC> m_APIElements;
+        std::vector<std::string> m_SyntheticSemantics;
     };
 }

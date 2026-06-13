@@ -378,10 +378,18 @@ namespace D3D11On12
                 pCaps->RequestRuntimeShaderCache = pThis->m_ShaderModelCaps.HighestShaderModel >= D3D_SHADER_MODEL_6_0;
                 break;
             }
-    
+
             default:
-                assert(false);
+            {
+                char message[128];
+                sprintf_s(
+                    message,
+                    "D3D11On12 Adapter::GetCaps: unsupported cap type=%u dataSize=%u\n",
+                    static_cast<unsigned>(pArgs->Type),
+                    static_cast<unsigned>(pArgs->DataSize));
+                OutputDebugStringA(message);
                 return E_INVALIDARG;
+            }
         }
         return hr;
     }

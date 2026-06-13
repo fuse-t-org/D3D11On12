@@ -10,9 +10,11 @@ namespace D3D11On12
     {
         m_Registers.resize(pDesc->NumElements); // throw( bad_alloc )
         m_APIElements.resize(pDesc->NumElements); // throw( bad_alloc )
+        m_SyntheticSemantics.resize(pDesc->NumElements); // throw( bad_alloc )
         for (UINT i = 0; i < pDesc->NumElements; ++i)
         {
             m_Registers[i] = pDesc->pVertexElements[i].InputRegister;
+            m_SyntheticSemantics[i] = "_in" + std::to_string(i);
 
             m_APIElements[i].AlignedByteOffset = pDesc->pVertexElements[i].AlignedByteOffset;
             m_APIElements[i].Format = pDesc->pVertexElements[i].Format;
@@ -47,7 +49,14 @@ namespace D3D11On12
 
             if (iter == pParameters + NumParameters)
             {
-                continue;
+                if (NumParameters != 0)
+                {
+                    continue;
+                }
+                InputElements.push_back(m_APIElements[i]); // throw( bad_alloc )
+                auto& Element = InputElements.back();
+                Element.SemanticName = m_SyntheticSemantics[i].c_str();
+                Element.SemanticIndex = static_cast<UINT>(i);
             }
             else
             {

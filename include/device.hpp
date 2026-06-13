@@ -73,6 +73,7 @@ namespace D3D11On12
 
         void ReportError(HRESULT hr) noexcept;
         void PreDraw();
+        bool HasNoOutputDraw() const noexcept;
         void PreDispatch();
 
         template<D3D12TranslationLayer::EPipelineType Type>

@@ -58,7 +58,7 @@ namespace D3D11On12
         typedef D3D10DDI_HRTSHADER TRTHandle;
 
     public: // Methods
-        Shader(Device* pDevice, D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader> spUnderlying) noexcept(false);
+        Shader(Device* pDevice, D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader> spUnderlying, bool parseSemantics = true) noexcept(false);
         virtual ~Shader() noexcept { }
 
         static Shader<TIface>* CastFrom(THandle handle) noexcept
@@ -68,6 +68,7 @@ namespace D3D11On12
 
         static SIZE_T TRANSLATION_API CalcPrivateSize(const UINT*, const TSignatures*);
         static void Create(Device* pDevice, THandle, const TDesc*) noexcept(false);
+        static void CreateFromDDI(Device* pDevice, THandle, const UINT*, const TSignatures*) noexcept(false);
 
         void ParseInputSemantics() noexcept(false);
         void ParseOutputSemantics() noexcept(false);

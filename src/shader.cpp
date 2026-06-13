@@ -55,6 +55,105 @@ namespace D3D11On12
     DxilConvLoader DxilConvLoader::s_this;
     decltype(&DxcCreateInstance) pfnDxcCreateInstance = &DxilConvLoader::DxcCreateInstance;
 
+    static D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader>
+    CreateUnderlyingShaderFromDDIImpl(
+        Device* pDevice,
+        const UINT* pShaderCode,
+        const D3D11_1DDIARG_SIGNATURE_ENTRY2* pInputSignature,
+        UINT NumInputSignatureElements,
+        const D3D11_1DDIARG_SIGNATURE_ENTRY2* pOutputSignature,
+        UINT NumOutputSignatureElements,
+        const D3D11_1DDIARG_SIGNATURE_ENTRY2* pPatchConstantSignature,
+        UINT NumPatchConstantSignatureElements) noexcept(false)
+    {
+        D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader>
+            spUnderlying(nullptr, { pDevice->GetBatchedContext() });
+        if (pShaderCode == nullptr)
+        {
+            return spUnderlying;
+        }
+
+        const SIZE_T bytecodeSize = static_cast<SIZE_T>(pShaderCode[1]) * sizeof(UINT);
+        std::unique_ptr<BYTE[]> spBytecode(new BYTE[bytecodeSize]);
+        memcpy(spBytecode.get(), pShaderCode, bytecodeSize);
+
+        D3D12TranslationLayer::SShaderDecls Decls;
+        Decls.Parse(reinterpret_cast<const UINT*>(spBytecode.get()));
+        Decls.m_NumSRVSpacesUsed = 1;
+
+        CComPtr<IDxbcConverter> spConverter;
+        ThrowFailure(pfnDxcCreateInstance(CLSID_DxbcConverter, IID_PPV_ARGS(&spConverter)));
+
+        CComPtr<IDxcBlob> spDxilBlob;
+        LPWSTR pDiag = nullptr;
+        HRESULT hr = spConverter->ConvertInDriver(
+            pShaderCode,
+            pInputSignature,
+            NumInputSignatureElements,
+            pOutputSignature,
+            NumOutputSignatureElements,
+            pPatchConstantSignature,
+            NumPatchConstantSignatureElements,
+            nullptr,
+            &spDxilBlob,
+            &pDiag);
+        if (pDiag)
+        {
+            CoTaskMemFree(pDiag);
+        }
+        ThrowFailure(hr);
+
+        const UINT DxilSize = static_cast<UINT>(spDxilBlob->GetBufferSize());
+        CComHeapPtr<void> spDxil;
+        if (!spDxil.AllocateBytes(DxilSize))
+        {
+            throw std::bad_alloc();
+        }
+        memcpy(spDxil.m_pData, spDxilBlob->GetBufferPointer(), DxilSize);
+
+        spUnderlying.reset(new D3D12TranslationLayer::Shader(
+            &pDevice->GetImmediateContextNoFlush(),
+            std::move(spBytecode),
+            spDxil,
+            DxilSize,
+            std::move(Decls)));
+        return spUnderlying;
+    }
+
+    D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader>
+    CreateUnderlyingShaderFromDDI(
+        Device* pDevice,
+        const UINT* pShaderCode,
+        const D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures) noexcept(false)
+    {
+        return CreateUnderlyingShaderFromDDIImpl(
+            pDevice,
+            pShaderCode,
+            pSignatures ? pSignatures->pInputSignature : nullptr,
+            pSignatures ? pSignatures->NumInputSignatureEntries : 0,
+            pSignatures ? pSignatures->pOutputSignature : nullptr,
+            pSignatures ? pSignatures->NumOutputSignatureEntries : 0,
+            nullptr,
+            0);
+    }
+
+    D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader>
+    CreateUnderlyingShaderFromDDI(
+        Device* pDevice,
+        const UINT* pShaderCode,
+        const D3D11_1DDIARG_TESSELLATION_IO_SIGNATURES* pSignatures) noexcept(false)
+    {
+        return CreateUnderlyingShaderFromDDIImpl(
+            pDevice,
+            pShaderCode,
+            pSignatures ? pSignatures->pInputSignature : nullptr,
+            pSignatures ? pSignatures->NumInputSignatureEntries : 0,
+            pSignatures ? pSignatures->pOutputSignature : nullptr,
+            pSignatures ? pSignatures->NumOutputSignatureEntries : 0,
+            pSignatures ? pSignatures->pPatchConstantSignature : nullptr,
+            pSignatures ? pSignatures->NumPatchConstantSignatureEntries : 0);
+    }
+
     SIZE_T APIENTRY Device::CalcPrivateShaderSize(D3D10DDI_HDEVICE hDevice, _In_reads_(pShaderCode[1]) CONST UINT* pShaderCode, _In_ CONST D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures)
     {
         D3D11on12_DDI_ENTRYPOINT_START();

@@ -4,6 +4,182 @@
 
 namespace D3D11On12
 {
+    static UINT ScorpiShaderByteSize(_In_opt_ const UINT* pShaderCode)
+    {
+        if (!pShaderCode)
+        {
+            return 0;
+        }
+
+        constexpr UINT dxbcSignature = 'CBXD';
+        if (pShaderCode[0] == dxbcSignature)
+        {
+            return pShaderCode[6];
+        }
+        return pShaderCode[1] * sizeof(UINT);
+    }
+
+    static SHADER_DESC ScorpiShaderDesc(_In_opt_ const UINT* pShaderCode)
+    {
+        SHADER_DESC desc = {};
+        desc.pFunction = reinterpret_cast<const BYTE*>(pShaderCode);
+        desc.SizeInBytes = ScorpiShaderByteSize(pShaderCode);
+        desc.pLinkage = nullptr;
+        return desc;
+    }
+
+    static void APIENTRY ScorpiCreateVertexShader(
+        D3D10DDI_HDEVICE hDevice,
+        _In_ const UINT* pShaderCode,
+        D3D10DDI_HSHADER hShader,
+        D3D10DDI_HRTSHADER,
+        _In_ const D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        auto pDevice = Device::CastFrom(hDevice);
+        HRESULT hr = S_OK;
+        if (pDevice)
+        {
+            T11On12VertexShader::CreateFromDDI(pDevice, hShader, pShaderCode, pSignatures);
+        }
+        else
+        {
+            hr = E_INVALIDARG;
+        }
+        D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
+    }
+
+    static void APIENTRY ScorpiCreatePixelShader(
+        D3D10DDI_HDEVICE hDevice,
+        _In_ const UINT* pShaderCode,
+        D3D10DDI_HSHADER hShader,
+        D3D10DDI_HRTSHADER,
+        _In_ const D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        auto pDevice = Device::CastFrom(hDevice);
+        HRESULT hr = S_OK;
+        if (pDevice)
+        {
+            T11On12PixelShader::CreateFromDDI(pDevice, hShader, pShaderCode, pSignatures);
+        }
+        else
+        {
+            hr = E_INVALIDARG;
+        }
+        D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
+    }
+
+    static void APIENTRY ScorpiCreateGeometryShader(
+        D3D10DDI_HDEVICE hDevice,
+        _In_ const UINT* pShaderCode,
+        D3D10DDI_HSHADER hShader,
+        D3D10DDI_HRTSHADER,
+        _In_ const D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        auto pDevice = Device::CastFrom(hDevice);
+        HRESULT hr = S_OK;
+        if (pDevice)
+        {
+            T11On12GeometryShader::CreateFromDDI(pDevice, hShader, pShaderCode, pSignatures);
+        }
+        else
+        {
+            hr = E_INVALIDARG;
+        }
+        D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
+    }
+
+    static void APIENTRY ScorpiCreateGeometryShaderWithStreamOutput(
+        D3D10DDI_HDEVICE hDevice,
+        _In_ const D3D11DDIARG_CREATEGEOMETRYSHADERWITHSTREAMOUTPUT* pArgs,
+        D3D10DDI_HSHADER hShader,
+        D3D10DDI_HRTSHADER,
+        _In_ const D3D11_1DDIARG_STAGE_IO_SIGNATURES*)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        auto pDevice = Device::CastFrom(hDevice);
+        GEOMETRY_SHADER_DESC desc = {};
+        if (pArgs)
+        {
+            desc.pFunction = reinterpret_cast<const BYTE*>(pArgs->pShaderCode);
+            desc.SizeInBytes = ScorpiShaderByteSize(pArgs->pShaderCode);
+            desc.pDeclaration = reinterpret_cast<const D3D11_SO_DECLARATION_ENTRY*>(pArgs->pOutputStreamDecl);
+            desc.NumElements = pArgs->NumEntries;
+            desc.pBufferStrides = pArgs->BufferStridesInBytes;
+            desc.NumStrides = pArgs->NumStrides;
+            desc.RasterizedStream = pArgs->RasterizedStream;
+            desc.pLinkage = nullptr;
+        }
+        HRESULT hr = (pDevice && pArgs) ?
+            pDevice->CreateGeometryShader(hShader, &desc, pArgs) :
+            E_INVALIDARG;
+        D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
+    }
+
+    static void APIENTRY ScorpiCreateHullShader(
+        D3D10DDI_HDEVICE hDevice,
+        _In_ const UINT* pShaderCode,
+        D3D10DDI_HSHADER hShader,
+        D3D10DDI_HRTSHADER,
+        _In_ const D3D11_1DDIARG_TESSELLATION_IO_SIGNATURES* pSignatures)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        auto pDevice = Device::CastFrom(hDevice);
+        HRESULT hr = S_OK;
+        if (pDevice)
+        {
+            T11On12HullShader::CreateFromDDI(pDevice, hShader, pShaderCode, pSignatures);
+        }
+        else
+        {
+            hr = E_INVALIDARG;
+        }
+        D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
+    }
+
+    static void APIENTRY ScorpiCreateDomainShader(
+        D3D10DDI_HDEVICE hDevice,
+        _In_ const UINT* pShaderCode,
+        D3D10DDI_HSHADER hShader,
+        D3D10DDI_HRTSHADER,
+        _In_ const D3D11_1DDIARG_TESSELLATION_IO_SIGNATURES* pSignatures)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        auto pDevice = Device::CastFrom(hDevice);
+        HRESULT hr = S_OK;
+        if (pDevice)
+        {
+            T11On12DomainShader::CreateFromDDI(pDevice, hShader, pShaderCode, pSignatures);
+        }
+        else
+        {
+            hr = E_INVALIDARG;
+        }
+        D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
+    }
+
+    static void APIENTRY ScorpiCreateComputeShader(
+        D3D10DDI_HDEVICE hDevice,
+        _In_ const UINT* pShaderCode,
+        D3D10DDI_HSHADER hShader,
+        D3D10DDI_HRTSHADER)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        auto pDevice = Device::CastFrom(hDevice);
+        HRESULT hr = S_OK;
+        if (pDevice)
+        {
+            T11On12ComputeShader::CreateFromDDI(pDevice, hShader, pShaderCode, static_cast<const D3D11_1DDIARG_STAGE_IO_SIGNATURES*>(nullptr));
+        }
+        else
+        {
+            hr = E_INVALIDARG;
+        }
+        D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
+    }
+
     void APIENTRY Device::CheckFormatSupport(D3D10DDI_HDEVICE hDevice, DXGI_FORMAT format, _Out_ UINT* pData)
     {
         D3D11on12_DDI_ENTRYPOINT_START();
@@ -257,6 +433,14 @@ namespace D3D11On12
         return (CreateDeviceFlags & D3D11DDI_CREATEDEVICE_FLAG_IS_XBOX) == D3D11DDI_CREATEDEVICE_FLAG_IS_XBOX;
     }
 
+    void APIENTRY ScorpiNoopSetMarkerMode(D3D10DDI_HDEVICE, D3DWDDM1_3DDI_MARKER_TYPE, UINT)
+    {
+    }
+
+    void APIENTRY ScorpiNoopSetMarker(D3D10DDI_HDEVICE)
+    {
+    }
+
     //----------------------------------------------------------------------------------------------------------------------------------
     inline D3D12TranslationLayer::ImmediateContext::CreationArgs GetImmCtxArgs(Adapter* pAdapter, UINT CreateDeviceFlags)
     {
@@ -473,8 +657,8 @@ namespace D3D11On12
         m_pDDITable->pfnTiledResourceBarrier = TDevice::TiledResourceBarrier;
         m_pDDITable->pfnResizeTilePool = TDevice::ResizeTilePool;
 
-        m_pDDITable->pfnSetMarkerMode = nullptr;
-        m_pDDITable->pfnSetMarker = nullptr;
+        m_pDDITable->pfnSetMarkerMode = ScorpiNoopSetMarkerMode;
+        m_pDDITable->pfnSetMarker = ScorpiNoopSetMarker;
 
         m_pDDITable->pfnShaderResourceViewReadAfterWriteHazard = TDevice::ShaderResourceViewReadAfterWriteHazard;
         m_pDDITable->pfnResourceReadAfterWriteHazard = TDevice::ResourceReadAfterWriteHazard;
@@ -571,8 +755,15 @@ namespace D3D11On12
         m_pDDITable->pfnDestroyElementLayout = DestroyElementLayout;
 
         m_pDDITable->pfnCalcPrivateShaderSize = CalcPrivateShaderSize;
+        m_pDDITable->pfnCreateVertexShader = ScorpiCreateVertexShader;
+        m_pDDITable->pfnCreateGeometryShader = ScorpiCreateGeometryShader;
+        m_pDDITable->pfnCreatePixelShader = ScorpiCreatePixelShader;
         m_pDDITable->pfnCalcPrivateGeometryShaderWithStreamOutput = CalcPrivateGeometryShaderWithStreamOutput;
+        m_pDDITable->pfnCreateGeometryShaderWithStreamOutput = ScorpiCreateGeometryShaderWithStreamOutput;
         m_pDDITable->pfnCalcPrivateTessellationShaderSize = CalcPrivateTessellationShaderSize;
+        m_pDDITable->pfnCreateHullShader = ScorpiCreateHullShader;
+        m_pDDITable->pfnCreateDomainShader = ScorpiCreateDomainShader;
+        m_pDDITable->pfnCreateComputeShader = ScorpiCreateComputeShader;
         m_pDDITable->pfnDestroyShader = DestroyShader;
 
         m_pDDITable->pfnAcquireResource = AcquireResource;

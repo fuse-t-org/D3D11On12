@@ -4,6 +4,14 @@
 
 namespace D3D11On12
 {
+bool DeviceBase::HasNoOutputDraw() const noexcept
+{
+    return m_PSODesc.NumRenderTargets == 0 &&
+        m_PSODesc.DSVFormat == DXGI_FORMAT_UNKNOWN &&
+        (m_PSODesc.pGeometryShader == nullptr ||
+            !m_PSODesc.pGeometryShader->m_bIsStreamOutput);
+}
+
     void APIENTRY DeviceBase::Draw(D3D10DDI_HDEVICE hDevice, UINT count, UINT vertexStart)
     {
         DrawInstanced(hDevice, count, 1, vertexStart, 0);
@@ -15,6 +23,7 @@ namespace D3D11On12
         auto pDevice = CastFrom(hDevice);
 
         if (!pDevice->m_PSODesc.pVertexShader) return;
+        if (pDevice->HasNoOutputDraw()) return;
 
         pDevice->PreDraw();
         pDevice->GetBatchedContext().DrawAuto();
@@ -33,6 +42,7 @@ namespace D3D11On12
         auto pDevice = CastFrom(hDevice);
 
         if (!pDevice->m_PSODesc.pVertexShader) return;
+        if (pDevice->HasNoOutputDraw()) return;
 
         pDevice->PreDraw();
         pDevice->GetBatchedContext().DrawIndexedInstanced(countPerInstance, instanceCount, indexStart, vertexStart, instanceStart);
@@ -46,6 +56,7 @@ namespace D3D11On12
         auto pDevice = CastFrom(hDevice);
 
         if (!pDevice->m_PSODesc.pVertexShader) return;
+        if (pDevice->HasNoOutputDraw()) return;
 
         pDevice->PreDraw();
         pDevice->GetBatchedContext().DrawIndexedInstancedIndirect(Resource::CastFromAndGetImmediateResource(hBuffer), offset);
@@ -59,6 +70,7 @@ namespace D3D11On12
         auto pDevice = CastFrom(hDevice);
 
         if (!pDevice->m_PSODesc.pVertexShader) return;
+        if (pDevice->HasNoOutputDraw()) return;
 
         pDevice->PreDraw();
         pDevice->GetBatchedContext().DrawInstanced(countPerInstance, instanceCount, vertexStart, instanceStart);
@@ -72,6 +84,7 @@ namespace D3D11On12
         auto pDevice = CastFrom(hDevice);
 
         if (!pDevice->m_PSODesc.pVertexShader) return;
+        if (pDevice->HasNoOutputDraw()) return;
 
         pDevice->PreDraw();
         pDevice->GetBatchedContext().DrawInstancedIndirect(Resource::CastFromAndGetImmediateResource(hBuffer), offset);

@@ -101,6 +101,12 @@ namespace D3D11On12
             ((pCreateResource->BindFlags & D3D10_DDI_BIND_RENDER_TARGET) ? D3D11_BIND_RENDER_TARGET : 0) |
             ((pCreateResource->BindFlags & D3D10_DDI_BIND_SHADER_RESOURCE) ? D3D11_BIND_SHADER_RESOURCE : 0) |
             ((pCreateResource->BindFlags & D3D11_DDI_BIND_UNORDERED_ACCESS) ? D3D11_BIND_UNORDERED_ACCESS : 0);
+        createArgs.m_flags11.CPUAccessFlags |= pCreateResource->MapFlags;
+        createArgs.m_flags11.MiscFlags |= pCreateResource->MiscFlags;
+        if (createArgs.m_flags11.StructureByteStride == 0)
+        {
+            createArgs.m_flags11.StructureByteStride = pCreateResource->ByteStride;
+        }
 
         createArgs.m_desc12.Width = pCreateResource->pMipInfoList->TexelWidth;
         createArgs.m_desc12.Height = pCreateResource->pMipInfoList->TexelHeight;
