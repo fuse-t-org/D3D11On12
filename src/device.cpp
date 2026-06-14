@@ -789,8 +789,6 @@ namespace D3D11On12
         m_pDDITable->pfnQueryScanoutCaps = QueryScanoutCaps;
         m_pDDITable->pfnPrepareScanoutTransformation = PrepareScanoutTransformation;
 
-        assert(pArgs->Interface == D3DWDDM2_7_DDI_INTERFACE_VERSION);
-
         m_pDXGITable->pfnBlt = Blt;
         m_pDXGITable->pfnBlt1 = Blt1;
         m_pDXGITable->pfnPresent1 = Present1;

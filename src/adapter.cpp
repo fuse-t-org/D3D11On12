@@ -119,7 +119,6 @@ namespace D3D11On12
         static constexpr UINT64 SupportedVersions[] =
         {
             D3DWDDM2_6_DDI_SUPPORTED,
-            D3DWDDM2_7_DDI_SUPPORTED,
         };
         *pNumVersions = _countof(SupportedVersions);
         if (pSupportedVersions)

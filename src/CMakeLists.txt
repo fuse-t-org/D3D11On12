@@ -48,6 +48,7 @@ target_link_libraries(d3d11on12 d3d12translationlayer_wdk)
 target_include_directories(d3d11on12
     PRIVATE ../include
     PRIVATE ../external
+    PRIVATE ../../scorpi-gpu-protocol/include
     PUBLIC ../interface
     PRIVATE ./)
 source_group(Inlines FILES ${INL})
