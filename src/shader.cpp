@@ -5,6 +5,8 @@
 #include <DxbcConverter.h>
 #include <dxc\DxilContainer\dxilpipelinestatevalidation.h>
 
+extern void Info(_In_z_ _Printf_format_string_ const char* format, ...);
+
 namespace D3D11On12
 {
     extern decltype(&DxcCreateInstance) pfnDxcCreateInstance;
@@ -101,9 +103,27 @@ namespace D3D11On12
         {
             CoTaskMemFree(pDiag);
         }
+
+        const UINT DxilSize = spDxilBlob ?
+            static_cast<UINT>(spDxilBlob->GetBufferSize()) : 0;
+        const void* dxilBytes = spDxilBlob ?
+            spDxilBlob->GetBufferPointer() : nullptr;
+        const UINT* dxilWords = static_cast<const UINT*>(dxilBytes);
+        const UINT dxilWord0 = DxilSize >= sizeof(UINT) ? dxilWords[0] : 0;
+        const UINT dxilWord1 = DxilSize >= sizeof(UINT) * 2 ? dxilWords[1] : 0;
+        char message[160] = {};
+        sprintf_s(
+            message,
+            "D3D11On12 ConvertInDriver: hr=0x%08x dxilBlob=%p size=%u dword0=0x%08x dword1=0x%08x\n",
+            static_cast<unsigned>(hr),
+            dxilBytes,
+            DxilSize,
+            dxilWord0,
+            dxilWord1);
+        OutputDebugStringA(message);
+        Info("%s", message);
         ThrowFailure(hr);
 
-        const UINT DxilSize = static_cast<UINT>(spDxilBlob->GetBufferSize());
         CComHeapPtr<void> spDxil;
         if (!spDxil.AllocateBytes(DxilSize))
         {
