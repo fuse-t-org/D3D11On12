@@ -39,6 +39,12 @@ namespace D3D11On12
 
     struct SShaderSemantics
     {
+        std::vector<D3D11_SIGNATURE_PARAMETER> m_InputParameters;
+        std::vector<UINT> m_InputSemanticNameCharSums;
+        std::vector<std::string> m_InputSemanticNames;
+        std::vector<D3D11_SIGNATURE_PARAMETER> m_OutputParameters;
+        std::vector<UINT> m_OutputSemanticNameCharSums;
+        std::vector<std::string> m_OutputSemanticNames;
         CSignatureParser m_InputSignature;
         CSignatureParser m_OutputSignature;
     };
@@ -97,9 +103,9 @@ namespace D3D11On12
     public: // Types
         typedef D3D11DDIARG_CREATEGEOMETRYSHADERWITHSTREAMOUTPUT TDDIDesc;
 
-        StreamOutShader(Device* pDevice, const TDesc* pDesc, const TDDIDesc* pDDIDesc,
+        StreamOutShader(Device* pDevice, const TDesc* pDesc, const TDDIDesc* pDDIDesc, const TSignatures* pSignatures,
             D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader> spUnderlying) noexcept(false);
-        static void Create(Device* pDevice, THandle, const TDesc*, const TDDIDesc* pDDIDesc) noexcept(false);
+        static void Create(Device* pDevice, THandle, const TDesc*, const TDDIDesc* pDDIDesc, const TSignatures* pSignatures) noexcept(false);
 
         static SIZE_T TRANSLATION_API CalcPrivateSize(const TDDIDesc*, const TSignatures*);
 

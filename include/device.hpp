@@ -401,13 +401,16 @@ namespace D3D11On12
         static SIZE_T APIENTRY CalcPrivateDeferredContextSize(D3D10DDI_HDEVICE, D3D11DDIARG_CALCPRIVATEDEFERREDCONTEXTSIZE const*) noexcept;
         static void APIENTRY CreateDeferredContext(D3D10DDI_HDEVICE, D3D11DDIARG_CREATEDEFERREDCONTEXT const*) noexcept;
 
+        static HRESULT APIENTRY Present(DXGI_DDI_ARG_PRESENT* pArgs);
         static HRESULT APIENTRY Present1(DXGI1_6_1_DDI_ARG_PRESENT* pArgs);
+        static HRESULT APIENTRY SetDisplayMode(DXGI_DDI_ARG_SETDISPLAYMODE* pArgs);
         static HRESULT APIENTRY Blt(DXGI_DDI_ARG_BLT* pArgs);
         static HRESULT APIENTRY Blt1(DXGI_DDI_ARG_BLT1* pArgs);
         static HRESULT APIENTRY RotateResourceIdentities(DXGI_DDI_ARG_ROTATE_RESOURCE_IDENTITIES* pArgs);
         static HRESULT APIENTRY ResolveSharedResource(DXGI_DDI_ARG_RESOLVESHAREDRESOURCE* pArgs);
         static HRESULT APIENTRY TrimResidencySet(DXGI_DDI_ARG_TRIMRESIDENCYSET* pArgs);
         static HRESULT APIENTRY SetResourcePriority(DXGI_DDI_ARG_SETRESOURCEPRIORITY* pArgs);
+        static HRESULT APIENTRY QueryResourceResidency(DXGI_DDI_ARG_QUERYRESOURCERESIDENCY* pArgs);
         static HRESULT APIENTRY CheckMultiplaneOverlayColorSpaceSupport(DXGI_DDI_ARG_CHECKMULTIPLANEOVERLAYCOLORSPACESUPPORT* pArgs);
         static HRESULT APIENTRY PresentMultiplaneOverlay1(DXGI1_6_1_DDI_ARG_PRESENTMULTIPLANEOVERLAY* pArgs);
 
@@ -428,6 +431,9 @@ namespace D3D11On12
 
         D3D12TranslationLayer::ResourceAllocationContext GetResourceAllocationContext() const noexcept { return m_ResourceAllocationContext; }
         D3D10DDI_HRTDEVICE GetRTDeviceHandle() const { return m_hRTDevice; }
+        const D3DDDI_DEVICECALLBACKS* GetKernelCallbacks() const noexcept { return m_pKTCallbacks; }
+        HRESULT EnsurePresentContext(_Out_ HANDLE* pContext) noexcept;
+        void DestroyPresentContext() noexcept;
 
         D3D12TranslationLayer::SharedResourceHelpers& GetSharedResourceHelpers()
         {
@@ -452,6 +458,7 @@ namespace D3D11On12
         const DXGI_DDI_BASE_CALLBACKS *const m_pDXGICallbacks;
         const D3DDDI_DEVICECALLBACKS *const m_pKTCallbacks;
         const D3D10DDI_HRTDEVICE m_hRTDevice;
+        HANDLE m_hPresentContext = nullptr;
 
         const D3D12TranslationLayer::TranslationLayerCallbacks m_translationCallbacks;
         D3D12TranslationLayer::ImmediateContext m_ImmediateContext;
@@ -468,7 +475,9 @@ namespace D3D11On12
             Resource* pDest;
             void* pDXGIContext;
             UINT VidPnSourceId;
+            PresentExtensionData(DXGI_DDI_ARG_PRESENT const* pArgs);
             PresentExtensionData(DXGI1_6_1_DDI_ARG_PRESENT const* pArgs);
+            static size_t GetExtensionSize(DXGI_DDI_ARG_PRESENT const* pArgs);
             static size_t GetExtensionSize(DXGI1_6_1_DDI_ARG_PRESENT const* pArgs);
             // Followed by PresentSurface[SrcSurfaceCount]
             PresentSurface* GetPresentSurfaces() { return reinterpret_cast<PresentSurface*>(this + 1); }

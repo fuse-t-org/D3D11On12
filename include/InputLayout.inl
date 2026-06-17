@@ -14,7 +14,7 @@ namespace D3D11On12
         for (UINT i = 0; i < pDesc->NumElements; ++i)
         {
             m_Registers[i] = pDesc->pVertexElements[i].InputRegister;
-            m_SyntheticSemantics[i] = "_in" + std::to_string(i);
+            m_SyntheticSemantics[i] = "SCORPI";
 
             m_APIElements[i].AlignedByteOffset = pDesc->pVertexElements[i].AlignedByteOffset;
             m_APIElements[i].Format = pDesc->pVertexElements[i].Format;
@@ -56,7 +56,7 @@ namespace D3D11On12
                 InputElements.push_back(m_APIElements[i]); // throw( bad_alloc )
                 auto& Element = InputElements.back();
                 Element.SemanticName = m_SyntheticSemantics[i].c_str();
-                Element.SemanticIndex = static_cast<UINT>(i);
+                Element.SemanticIndex = Register;
             }
             else
             {

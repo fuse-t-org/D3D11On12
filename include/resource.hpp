@@ -88,8 +88,11 @@ namespace D3D11On12
 
     private:
         D3D12TranslationLayer::BatchedResource m_UnderlyingResource;
+        D3DKMT_HANDLE m_RuntimeAllocation = 0;
 
     public:
+        void SetRuntimeAllocation(D3DKMT_HANDLE allocation) noexcept { m_RuntimeAllocation = allocation; }
+        D3DKMT_HANDLE RuntimeAllocation() const noexcept { return m_RuntimeAllocation; }
         UINT m_VidPnSourceId = D3DDDI_ID_UNINITIALIZED;
     };
 };

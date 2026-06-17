@@ -75,6 +75,15 @@ struct PrivateCallbacks
 struct PrivateCallbacks2
 {
     HRESULT(CALLBACK* Present11On12CB)(_In_ HANDLE, _In_ Present11On12CBArgs*);
+    HRESULT(CALLBACK* PresentResourceCB)(
+        _In_ HANDLE,
+        _In_opt_ ID3D12Resource*,
+        _In_ D3DKMT_HANDLE,
+        _In_ D3DKMT_HANDLE,
+        _In_ UINT,
+        _In_ UINT,
+        _In_ UINT,
+        _In_ UINT);
 };
 
 constexpr UINT c_CurrentD3D11On12InterfaceVersion = 7;

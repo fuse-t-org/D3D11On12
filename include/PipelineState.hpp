@@ -44,7 +44,35 @@ namespace D3D11On12
 
     inline bool operator==(PSODescKey const& a, PSODescKey const& b)
     {
-        return memcmp(&a, &b, sizeof(a)) == 0;
+        if (a.pVertexShader != b.pVertexShader ||
+            a.pPixelShader != b.pPixelShader ||
+            a.pGeometryShader != b.pGeometryShader ||
+            a.pDomainShader != b.pDomainShader ||
+            a.pHullShader != b.pHullShader ||
+            a.pInputLayout != b.pInputLayout ||
+            a.pBlendState != b.pBlendState ||
+            a.pDepthStencilState != b.pDepthStencilState ||
+            a.pRasterizerState != b.pRasterizerState ||
+            a.NumRenderTargets != b.NumRenderTargets ||
+            a.SampleMask != b.SampleMask ||
+            a.SampleDesc.Count != b.SampleDesc.Count ||
+            a.SampleDesc.Quality != b.SampleDesc.Quality ||
+            a.DSVFormat != b.DSVFormat ||
+            a.IBStripCutValue != b.IBStripCutValue ||
+            a.PrimitiveTopologyType != b.PrimitiveTopologyType)
+        {
+            return false;
+        }
+
+        for (UINT i = 0; i < ARRAYSIZE(a.RTVFormats); ++i)
+        {
+            if (a.RTVFormats[i] != b.RTVFormats[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     inline bool operator==(ComputePSOKey const& a, ComputePSOKey const& b)

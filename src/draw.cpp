@@ -69,8 +69,14 @@ bool DeviceBase::HasNoOutputDraw() const noexcept
         D3D11on12_DDI_ENTRYPOINT_START();
         auto pDevice = CastFrom(hDevice);
 
-        if (!pDevice->m_PSODesc.pVertexShader) return;
-        if (pDevice->HasNoOutputDraw()) return;
+        if (!pDevice->m_PSODesc.pVertexShader)
+        {
+            return;
+        }
+        if (pDevice->HasNoOutputDraw())
+        {
+            return;
+        }
 
         pDevice->PreDraw();
         pDevice->GetBatchedContext().DrawInstanced(countPerInstance, instanceCount, vertexStart, instanceStart);

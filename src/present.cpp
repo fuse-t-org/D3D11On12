@@ -3,18 +3,115 @@
 #include "pch.hpp"
 #include "SwapChainHelper.hpp"
 
+#include "../../../umd/scorpi_umd_log.h"
+
 namespace D3D11On12
 {
+    HRESULT APIENTRY Device::Present(DXGI_DDI_ARG_PRESENT* pArgs)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        Device *pDevice = Device::CastFrom(pArgs->hDevice);
+
+        Dbg(
+            "D3D11On12 Present: device=%p surface=%p dst=%p dxgiContext=%p flipInterval=%u\n",
+            pDevice,
+            reinterpret_cast<void*>(pArgs->hSurfaceToPresent),
+            reinterpret_cast<void*>(pArgs->hDstResource),
+            pArgs->pDXGIContext,
+            pArgs->FlipInterval);
+
+        pDevice->GetBatchedContext().EmplaceBatchExtension<PresentExtensionData>(&pDevice->m_PresentExt, pArgs);
+        pDevice->GetBatchedContext().SubmitBatch();
+        D3D11on12_DDI_ENTRYPOINT_END_AND_RETURN_HR(S_OK);
+    }
+
     HRESULT APIENTRY Device::Present1(DXGI1_6_1_DDI_ARG_PRESENT* pArgs)
     {
         D3D11on12_DDI_ENTRYPOINT_START();
         Device *pDevice = Device::CastFrom(pArgs->hDevice);
 
         assert(pArgs->pDirtyRects == nullptr && pArgs->DirtyRects == 0);
+        Dbg(
+            "D3D11On12 Present1: device=%p surfaces=%u dst=%p dxgiContext=%p flipInterval=%u\n",
+            pDevice,
+            pArgs->SurfacesToPresent,
+            pArgs->hDstResource,
+            pArgs->pDXGIContext,
+            pArgs->FlipInterval);
         
         pDevice->GetBatchedContext().EmplaceBatchExtension<PresentExtensionData>(&pDevice->m_PresentExt, pArgs);
         pDevice->GetBatchedContext().SubmitBatch();
         D3D11on12_DDI_ENTRYPOINT_END_AND_RETURN_HR(S_OK);
+    }
+
+    HRESULT APIENTRY Device::SetDisplayMode(DXGI_DDI_ARG_SETDISPLAYMODE* pArgs)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        Device* pDevice = Device::CastFrom(pArgs->hDevice);
+        Resource* pResource = Resource::CastFrom(pArgs->hResource);
+        const D3DKMT_HANDLE allocation =
+            pResource != nullptr ? pResource->RuntimeAllocation() : 0;
+        HRESULT hr = S_OK;
+
+        Dbg(
+            "D3D11On12 SetDisplayMode: device=%p resource=%p allocation=0x%08x "
+            "sub=%u callbacks=%p setDisplayModeCb=%p\n",
+            pDevice,
+            pResource,
+            allocation,
+            pArgs->SubResourceIndex,
+            pDevice != nullptr ? pDevice->m_pKTCallbacks : nullptr,
+            pDevice != nullptr && pDevice->m_pKTCallbacks != nullptr ?
+                pDevice->m_pKTCallbacks->pfnSetDisplayModeCb : nullptr);
+
+        if (pDevice == nullptr ||
+            pResource == nullptr ||
+            allocation == 0 ||
+            pDevice->m_pKTCallbacks == nullptr ||
+            pDevice->m_pKTCallbacks->pfnSetDisplayModeCb == nullptr)
+        {
+            hr = E_FAIL;
+        }
+        else if (pArgs->SubResourceIndex != 0)
+        {
+            hr = E_NOTIMPL;
+        }
+        else
+        {
+            D3DDDICB_SETDISPLAYMODE setDisplayMode = {};
+            setDisplayMode.hPrimaryAllocation = allocation;
+            hr = pDevice->m_pKTCallbacks->pfnSetDisplayModeCb(
+                pDevice->m_hRTDevice.handle,
+                &setDisplayMode);
+            if (SUCCEEDED(hr))
+            {
+                pResource->m_VidPnSourceId = 0;
+            }
+
+            Dbg(
+                "D3D11On12 SetDisplayMode: callback status=0x%08x "
+                "allocation=0x%08x privateFormat=0x%08x\n",
+                hr,
+                allocation,
+                setDisplayMode.PrivateDriverFormatAttribute);
+        }
+        D3D11on12_DDI_ENTRYPOINT_END_AND_RETURN_HR(hr);
+    }
+
+    Device::PresentExtensionData::PresentExtensionData(DXGI_DDI_ARG_PRESENT const* pArgs)
+        : SrcSurfaceCount(1)
+        , FlipInterval(pArgs->FlipInterval)
+        , pDest(Resource::CastFrom(pArgs->hDstResource))
+        , pDXGIContext(pArgs->pDXGIContext)
+        , VidPnSourceId(D3DDDI_ID_UNINITIALIZED)
+    {
+        PresentSurface* pSrcSurfaces = GetPresentSurfaces();
+        pSrcSurfaces[0].m_pResource = Resource::CastFrom(pArgs->hSurfaceToPresent);
+        pSrcSurfaces[0].m_subresource = pArgs->SrcSubResourceIndex;
+        if (pSrcSurfaces[0].m_pResource != nullptr)
+        {
+            VidPnSourceId = Resource::CastFrom(pArgs->hSurfaceToPresent)->m_VidPnSourceId;
+        }
     }
 
     Device::PresentExtensionData::PresentExtensionData(DXGI1_6_1_DDI_ARG_PRESENT const* pArgs)
@@ -36,17 +133,114 @@ namespace D3D11On12
         }
     }
 
+    size_t Device::PresentExtensionData::GetExtensionSize(DXGI_DDI_ARG_PRESENT const*)
+    {
+        return sizeof(PresentExtensionData) + sizeof(D3D12TranslationLayer::PresentSurface);
+    }
+
     size_t Device::PresentExtensionData::GetExtensionSize(DXGI1_6_1_DDI_ARG_PRESENT const* pArgs)
     {
         return sizeof(PresentExtensionData) + sizeof(D3D12TranslationLayer::PresentSurface) * pArgs->SurfacesToPresent;
     }
 
-    void Device::PresentExtension::Dispatch(D3D12TranslationLayer::ImmediateContext&, const void* pData, size_t)
+    HRESULT Device::EnsurePresentContext(_Out_ HANDLE* pContext) noexcept
+    {
+        if (pContext == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+        if (m_hPresentContext != nullptr)
+        {
+            *pContext = m_hPresentContext;
+            return S_OK;
+        }
+        if (m_pKTCallbacks == nullptr || m_pKTCallbacks->pfnCreateContextCb == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        D3DDDICB_CREATECONTEXT context = {};
+        context.NodeOrdinal = 0;
+        context.EngineAffinity = 0;
+        HRESULT hr = m_pKTCallbacks->pfnCreateContextCb(m_hRTDevice.handle, &context);
+        if (FAILED(hr))
+        {
+            return hr;
+        }
+
+        m_hPresentContext = context.hContext;
+        *pContext = m_hPresentContext;
+        return S_OK;
+    }
+
+    void Device::DestroyPresentContext() noexcept
+    {
+        if (m_hPresentContext == nullptr ||
+            m_pKTCallbacks == nullptr ||
+            m_pKTCallbacks->pfnDestroyContextCb == nullptr)
+        {
+            return;
+        }
+
+        D3DDDICB_DESTROYCONTEXT context = {};
+        context.hContext = m_hPresentContext;
+        (void)m_pKTCallbacks->pfnDestroyContextCb(m_hRTDevice.handle, &context);
+        m_hPresentContext = nullptr;
+    }
+
+    void Device::PresentExtension::Dispatch(D3D12TranslationLayer::ImmediateContext& ImmCtx, const void* pData, size_t)
     {
         m_Device->m_pPresentArgs = reinterpret_cast<PresentExtensionData const*>(pData);
         DXGIDDICB_PRESENT CBArgs = {};
+        if (m_Device->m_pPresentArgs->SrcSurfaceCount == 0)
+        {
+            ThrowFailure(E_INVALIDARG);
+        }
+
+        PresentSurface const* pSrcSurface = m_Device->m_pPresentArgs->GetPresentSurfaces();
+        Resource* pSrcResource = static_cast<Resource*>(pSrcSurface[0].m_pResource);
+        if (pSrcResource == nullptr || pSrcResource->RuntimeAllocation() == 0)
+        {
+            ThrowFailure(E_INVALIDARG);
+        }
+
+        CBArgs.hSrcAllocation = pSrcResource->RuntimeAllocation();
+        if (m_Device->m_pPresentArgs->pDest != nullptr)
+        {
+            CBArgs.hDstAllocation = m_Device->m_pPresentArgs->pDest->RuntimeAllocation();
+        }
         CBArgs.pDXGIContext = m_Device->m_pPresentArgs->pDXGIContext;
-        ThrowFailure((*m_Device->m_pDXGICallbacks->pfnPresentCb)(m_Device->m_hRTDevice.handle, &CBArgs));
+        ThrowFailure(m_Device->EnsurePresentContext(&CBArgs.hContext));
+        ImmCtx.Flush(D3D12TranslationLayer::COMMAND_LIST_TYPE_ALL_MASK);
+        HRESULT presentHr = (*m_Device->m_pDXGICallbacks->pfnPresentCb)(m_Device->m_hRTDevice.handle, &CBArgs);
+        ThrowFailure(presentHr);
+
+        auto presentResourceCb = m_Device->GetAdapter()->m_Callbacks2.PresentResourceCB;
+        if (presentResourceCb != nullptr)
+        {
+            ID3D12Resource* underlyingResource = nullptr;
+            UINT width = 0;
+            UINT height = 0;
+            UINT format = 0;
+            auto immediateResource = pSrcResource->ImmediateResource();
+            if (immediateResource != nullptr && immediateResource->AppDesc() != nullptr)
+            {
+                auto appDesc = immediateResource->AppDesc();
+                underlyingResource = immediateResource->GetUnderlyingResource();
+                width = static_cast<UINT>(std::min<UINT64>(appDesc->Width(), UINT_MAX));
+                height = appDesc->Height();
+                format = static_cast<UINT>(appDesc->Format());
+            }
+            (void)presentResourceCb(
+                m_Device->m_hRTDevice.handle,
+                underlyingResource,
+                0,
+                CBArgs.hSrcAllocation,
+                width,
+                height,
+                format,
+                m_Device->m_pPresentArgs->VidPnSourceId);
+        }
     }
 
     void Device::SyncTokenExtension::Dispatch(D3D12TranslationLayer::ImmediateContext& ImmCtx, const void* pData, size_t)
@@ -134,6 +328,12 @@ namespace D3D11On12
     }
 
     HRESULT APIENTRY Device::SetResourcePriority(DXGI_DDI_ARG_SETRESOURCEPRIORITY* /*pArgs*/)
+    {
+        D3D11on12_DDI_ENTRYPOINT_START();
+        D3D11on12_DDI_ENTRYPOINT_END_AND_RETURN_HR(S_OK);
+    }
+
+    HRESULT APIENTRY Device::QueryResourceResidency(DXGI_DDI_ARG_QUERYRESOURCERESIDENCY* /*pArgs*/)
     {
         D3D11on12_DDI_ENTRYPOINT_START();
         D3D11on12_DDI_ENTRYPOINT_END_AND_RETURN_HR(S_OK);
@@ -384,8 +584,7 @@ namespace D3D11On12
 
     void Device::QueryScanoutCaps(D3D10DDI_HDEVICE, D3D10DDI_HRESOURCE, UINT, D3DDDI_VIDEO_PRESENT_SOURCE_ID, UINT, D3DWDDM2_6DDI_SCANOUT_FLAGS* pFlags) noexcept
     {
-        // Don't do front buffer rendering
-        *pFlags = D3DWDDM2_6DDI_SCANOUT_FLAGS(D3DWDDM2_6DDI_SCANOUT_FLAG_TRANSFORMATION_REQUIRED | D3DWDDM2_6DDI_SCANOUT_FLAG_UNPREDICTABLE_TIMING);
+        *pFlags = D3DWDDM2_6DDI_SCANOUT_FLAGS(0);
     }
 
     void Device::PrepareScanoutTransformation(D3D10DDI_HDEVICE, D3D10DDI_HRESOURCE, UINT, D3DDDI_VIDEO_PRESENT_SOURCE_ID, UINT, RECT*) noexcept

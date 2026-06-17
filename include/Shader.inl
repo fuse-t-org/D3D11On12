@@ -12,6 +12,10 @@ namespace D3D11On12
         Device* pDevice, const UINT* pShaderCode, const D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures) noexcept(false);
     D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader> CreateUnderlyingShaderFromDDI(
         Device* pDevice, const UINT* pShaderCode, const D3D11_1DDIARG_TESSELLATION_IO_SIGNATURES* pSignatures) noexcept(false);
+    void PopulateShaderSemanticsFromDDI(
+        SShaderSemantics& semantics, const D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures) noexcept(false);
+    void PopulateShaderSemanticsFromDDI(
+        SShaderSemantics& semantics, const D3D11_1DDIARG_TESSELLATION_IO_SIGNATURES* pSignatures) noexcept(false);
 
     template <typename TDesc>
     D3D12TranslationLayer::unique_batched_ptr<D3D12TranslationLayer::Shader> CreateUnderlyingShader(Device* pDevice, const TDesc* pDesc)
@@ -44,10 +48,11 @@ namespace D3D11On12
     template<typename TIface>
     void Shader<TIface>::CreateFromDDI(Device* pDevice, THandle handle, const UINT* pShaderCode, const TSignatures* pSignatures) noexcept(false)
     {
-        new (handle.pDrvPrivate) Shader<TIface>(
+        Shader<TIface>* shader = new (handle.pDrvPrivate) Shader<TIface>(
             pDevice,
             CreateUnderlyingShaderFromDDI(pDevice, pShaderCode, pSignatures),
             false); // throw( _com_error, bad_alloc )
+        PopulateShaderSemanticsFromDDI(shader->m_IOSemantics, pSignatures);
     }
 
     template<typename TIface>

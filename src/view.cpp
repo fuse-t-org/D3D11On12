@@ -4,7 +4,6 @@
 
 namespace D3D11On12
 {
-
     SIZE_T APIENTRY Device::CalcPrivateDepthStencilViewSize(D3D10DDI_HDEVICE hDevice, _In_ CONST D3D11DDIARG_CREATEDEPTHSTENCILVIEW* /*pCreateDSV*/)
     {
         D3D11on12_DDI_ENTRYPOINT_START();

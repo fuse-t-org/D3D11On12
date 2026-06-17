@@ -35,6 +35,7 @@ endif()
 target_sources(d3d11on12 PRIVATE scorpi_pixevents_stub.cpp)
 target_compile_definitions(d3d11on12 PRIVATE
     PIX_EVENTS_STATIC_LIBRARY
+    WIN32_LEAN_AND_MEAN
     SCORPI_D3D11ON12_STATIC)
 target_include_directories(d3d11on12 PRIVATE
     ${pixevents_SOURCE_DIR}/include)

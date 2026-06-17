@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 #include "pch.hpp"
 
+#include "../../../umd/scorpi_umd_log.h"
+
 HRESULT WINAPI OpenAdapter_D3D11On12(_Inout_ D3D10DDIARG_OPENADAPTER* pArgs, _Inout_ D3D11On12::SOpenAdapterArgs* pArgs2)
 {
     try
@@ -93,6 +95,15 @@ namespace D3D11On12
         HRESULT hr = DXGI_STATUS_NO_REDIRECTION;
 
         auto pAdapter = CastFrom(hAdapter);
+        Dbg(
+            "D3D11On12 Adapter::CreateDevice: adapter=%p flags=0x%08x "
+            "newPresent=%u displayable=%u deferred=%u\n",
+            pAdapter,
+            pArgs != nullptr ? pArgs->Flags : 0,
+            pAdapter->m_bSupportsNewPresentPath ? 1u : 0u,
+            pAdapter->m_bSupportDisplayableTextures ? 1u : 0u,
+            pAdapter->m_bSupportDeferredContexts ? 1u : 0u);
+
         if (pAdapter->m_bSupportsNewPresentPath)
         {
             //New present path does support redirection
@@ -109,6 +120,13 @@ namespace D3D11On12
     HRESULT APIENTRY Adapter::CloseAdapter(_In_ D3D10DDI_HADAPTER hAdapter)
     {
         auto pAdapter = CastFrom(hAdapter);
+        Dbg(
+            "D3D11On12 Adapter::CloseAdapter: adapter=%p compatDevice=%p "
+            "newPresent=%u displayable=%u\n",
+            pAdapter,
+            pAdapter != nullptr ? pAdapter->m_pCompatDevice.p : nullptr,
+            pAdapter != nullptr && pAdapter->m_bSupportsNewPresentPath ? 1u : 0u,
+            pAdapter != nullptr && pAdapter->m_bSupportDisplayableTextures ? 1u : 0u);
         delete pAdapter;
         return S_OK;
     }
@@ -380,13 +398,13 @@ namespace D3D11On12
 
             default:
             {
-                char message[128];
-                sprintf_s(
-                    message,
-                    "D3D11On12 Adapter::GetCaps: unsupported cap type=%u dataSize=%u\n",
+                Warn(
+                    "D3D11On12 Adapter::GetCaps: unsupported cap type=%u "
+                    "dataSize=%u pInfo=%p pData=%p\n",
                     static_cast<unsigned>(pArgs->Type),
-                    static_cast<unsigned>(pArgs->DataSize));
-                OutputDebugStringA(message);
+                    static_cast<unsigned>(pArgs->DataSize),
+                    pArgs->pInfo,
+                    pArgs->pData);
                 return E_INVALIDARG;
             }
         }

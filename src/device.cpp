@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 #include "pch.hpp"
 
+#include "../../../umd/scorpi_umd_log.h"
+
 namespace D3D11On12
 {
     static UINT ScorpiShaderByteSize(_In_opt_ const UINT* pShaderCode)
@@ -96,7 +98,7 @@ namespace D3D11On12
         _In_ const D3D11DDIARG_CREATEGEOMETRYSHADERWITHSTREAMOUTPUT* pArgs,
         D3D10DDI_HSHADER hShader,
         D3D10DDI_HRTSHADER,
-        _In_ const D3D11_1DDIARG_STAGE_IO_SIGNATURES*)
+        _In_ const D3D11_1DDIARG_STAGE_IO_SIGNATURES* pSignatures)
     {
         D3D11on12_DDI_ENTRYPOINT_START();
         auto pDevice = Device::CastFrom(hDevice);
@@ -105,16 +107,22 @@ namespace D3D11On12
         {
             desc.pFunction = reinterpret_cast<const BYTE*>(pArgs->pShaderCode);
             desc.SizeInBytes = ScorpiShaderByteSize(pArgs->pShaderCode);
-            desc.pDeclaration = reinterpret_cast<const D3D11_SO_DECLARATION_ENTRY*>(pArgs->pOutputStreamDecl);
+            desc.pDeclaration = nullptr;
             desc.NumElements = pArgs->NumEntries;
             desc.pBufferStrides = pArgs->BufferStridesInBytes;
             desc.NumStrides = pArgs->NumStrides;
             desc.RasterizedStream = pArgs->RasterizedStream;
             desc.pLinkage = nullptr;
         }
-        HRESULT hr = (pDevice && pArgs) ?
-            pDevice->CreateGeometryShader(hShader, &desc, pArgs) :
-            E_INVALIDARG;
+        HRESULT hr = S_OK;
+        if (pDevice && pArgs)
+        {
+            StreamOutShader::Create(pDevice, hShader, &desc, pArgs, pSignatures);
+        }
+        else
+        {
+            hr = E_INVALIDARG;
+        }
         D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, hr);
     }
 
@@ -185,6 +193,7 @@ namespace D3D11On12
         D3D11on12_DDI_ENTRYPOINT_START();
         Device *pDevice = Device::CastFrom(hDevice);
         D3D12TranslationLayer::ImmediateContext& context = pDevice->GetImmediateContextNoFlush();
+        *pData = D3D10_DDI_FORMAT_SUPPORT_NOT_SUPPORTED;
 
         D3D12_FEATURE_DATA_FORMAT_SUPPORT SupportStruct = {};
         SupportStruct.Format = format;
@@ -210,6 +219,9 @@ namespace D3D11On12
         constexpr D3D12_FORMAT_SUPPORT1 D3D12_FORMAT_SUPPORT1_CAPTURE = (D3D12_FORMAT_SUPPORT1)0x80000000;
         if (APISupport1 & D3D12_FORMAT_SUPPORT1_CAPTURE) *pData |= D3D11_1DDI_FORMAT_SUPPORT_CAPTURE;
         if (APISupport1 & D3D12_FORMAT_SUPPORT1_SHADER_GATHER) *pData |= D3D11_1DDI_FORMAT_SUPPORT_SHADER_GATHER;
+#ifdef D3D10_DDI_FORMAT_SUPPORT_DISPLAY
+        if (APISupport1 & D3D12_FORMAT_SUPPORT1_DISPLAY) *pData |= D3D10_DDI_FORMAT_SUPPORT_DISPLAY;
+#endif
 
         auto APISupport2 = SupportStruct.Support2;
         if (APISupport2 & D3D12_FORMAT_SUPPORT2_OUTPUT_MERGER_LOGIC_OP) *pData |= D3D11_1DDI_FORMAT_SUPPORT_OUTPUT_MERGER_LOGIC_OP;
@@ -800,8 +812,7 @@ namespace D3D11On12
         m_pDXGITable->pfnCheckMultiplaneOverlayColorSpaceSupport = CheckMultiplaneOverlayColorSpaceSupport;
         m_pDXGITable->pfnPresentMultiplaneOverlay1 = PresentMultiplaneOverlay1;
 
-        // Not implemented (Handled by DXGIOn12)
-        m_pDXGITable->pfnPresent = nullptr;
+        m_pDXGITable->pfnPresent = Present;
         m_pDXGITable->pfnCheckPresentDurationSupport = nullptr;
         m_pDXGITable->pfnGetGammaCaps = nullptr;
         m_pDXGITable->pfnGetMultiplaneOverlayCaps = nullptr;
@@ -809,8 +820,8 @@ namespace D3D11On12
         m_pDXGITable->pfnOfferResources1 = nullptr;
         m_pDXGITable->pfnReclaimResources = nullptr;
         m_pDXGITable->pfnPresentMultiplaneOverlay = nullptr;
-        m_pDXGITable->pfnQueryResourceResidency = nullptr;
-        m_pDXGITable->pfnSetDisplayMode = nullptr;
+        m_pDXGITable->pfnQueryResourceResidency = QueryResourceResidency;
+        m_pDXGITable->pfnSetDisplayMode = SetDisplayMode;
 
         *pArgs->ppfnRetrieveSubObject = RetrieveSubObject;
     }
@@ -823,6 +834,7 @@ namespace D3D11On12
             buffer.reset();
         }
         GetBatchedContext().ProcessBatch();
+        DestroyPresentContext();
     }
 
     //----------------------------------------------------------------------------------------------------------------------------------
@@ -873,6 +885,11 @@ namespace D3D11On12
     {
         if (FAILED(hr) && hr != DXGI_DDI_ERR_WASSTILLDRAWING)
         {
+            Warn("D3D11On12 Device::ReportError: hr=0x%08x\n", hr);
+        }
+
+        if (FAILED(hr) && hr != DXGI_DDI_ERR_WASSTILLDRAWING)
+        {
             // Force the runtime to realize device removal from "kernel" (the underlying device)
             // This prevents device removed errors from being stomped to "driver internal error"
             D3DDDICB_ESCAPE EscapeCB = {};
@@ -887,6 +904,11 @@ namespace D3D11On12
     }
     void DeviceBase::ReportError(HRESULT hr) noexcept
     {
+        if (FAILED(hr) && hr != DXGI_DDI_ERR_WASSTILLDRAWING)
+        {
+            Warn("D3D11On12 DeviceBase::ReportError: hr=0x%08x\n", hr);
+        }
+
         m_pCallbacks->pfnSetErrorCb(m_hRTCoreLayer, hr);
     }
 
@@ -1478,7 +1500,7 @@ namespace D3D11On12
         D3D11on12_DDI_ENTRYPOINT_START();
         if (pCGSWSOArgs)
         {
-            StreamOutShader::Create(this, hShader, pDesc, pCGSWSOArgs); // throws
+            StreamOutShader::Create(this, hShader, pDesc, pCGSWSOArgs, nullptr); // throws
         }
         else
         {

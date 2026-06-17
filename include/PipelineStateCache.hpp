@@ -78,6 +78,7 @@ namespace std
             D3D12TranslationLayer::hash_combine(seed, desc.pInputLayout);
             D3D12TranslationLayer::hash_combine(seed, (UINT)desc.PrimitiveTopologyType);
             D3D12TranslationLayer::hash_combine(seed, (UINT)desc.IBStripCutValue);
+            D3D12TranslationLayer::hash_combine(seed, desc.NumRenderTargets);
             for (UINT i = 0; i < ARRAYSIZE(desc.RTVFormats); ++i)
             {
                 D3D12TranslationLayer::hash_combine(seed, (UINT)desc.RTVFormats[i]);
