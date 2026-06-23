@@ -800,6 +800,7 @@ namespace D3D11On12
 
         m_pDDITable->pfnQueryScanoutCaps = QueryScanoutCaps;
         m_pDDITable->pfnPrepareScanoutTransformation = PrepareScanoutTransformation;
+        m_pDDITable->pfnCheckDirectFlipSupport = CheckDirectFlipSupport;
 
         m_pDXGITable->pfnBlt = Blt;
         m_pDXGITable->pfnBlt1 = Blt1;
@@ -820,8 +821,8 @@ namespace D3D11On12
         m_pDXGITable->pfnOfferResources1 = nullptr;
         m_pDXGITable->pfnReclaimResources = nullptr;
         m_pDXGITable->pfnPresentMultiplaneOverlay = nullptr;
-        m_pDXGITable->pfnQueryResourceResidency = QueryResourceResidency;
-        m_pDXGITable->pfnSetDisplayMode = SetDisplayMode;
+        m_pDXGITable->pfnQueryResourceResidency = nullptr;
+        m_pDXGITable->pfnSetDisplayMode = nullptr;//SetDisplayMode;
 
         *pArgs->ppfnRetrieveSubObject = RetrieveSubObject;
     }
@@ -834,7 +835,6 @@ namespace D3D11On12
             buffer.reset();
         }
         GetBatchedContext().ProcessBatch();
-        DestroyPresentContext();
     }
 
     //----------------------------------------------------------------------------------------------------------------------------------

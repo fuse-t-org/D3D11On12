@@ -413,6 +413,12 @@ namespace D3D11On12
         static HRESULT APIENTRY QueryResourceResidency(DXGI_DDI_ARG_QUERYRESOURCERESIDENCY* pArgs);
         static HRESULT APIENTRY CheckMultiplaneOverlayColorSpaceSupport(DXGI_DDI_ARG_CHECKMULTIPLANEOVERLAYCOLORSPACESUPPORT* pArgs);
         static HRESULT APIENTRY PresentMultiplaneOverlay1(DXGI1_6_1_DDI_ARG_PRESENTMULTIPLANEOVERLAY* pArgs);
+        static void APIENTRY CheckDirectFlipSupport(
+            D3D10DDI_HDEVICE hDevice,
+            D3D10DDI_HRESOURCE hCurrentResource,
+            D3D10DDI_HRESOURCE hDirectFlipResource,
+            UINT CheckDirectFlipFlags,
+            _Out_ BOOL* pSupported) noexcept;
 
         static HRESULT APIENTRY RetrieveSubObject(D3D10DDI_HDEVICE hDevice, UINT32 SubDeviceID, SIZE_T ParamSize, void *pParams, SIZE_T OutputParamSize, void *pOutputParamsBuffer);
 
@@ -475,6 +481,8 @@ namespace D3D11On12
             Resource* pDest;
             void* pDXGIContext;
             UINT VidPnSourceId;
+            D3DKMT_HANDLE SrcAllocation;
+            D3DKMT_HANDLE DstAllocation;
             PresentExtensionData(DXGI_DDI_ARG_PRESENT const* pArgs);
             PresentExtensionData(DXGI1_6_1_DDI_ARG_PRESENT const* pArgs);
             static size_t GetExtensionSize(DXGI_DDI_ARG_PRESENT const* pArgs);

@@ -140,7 +140,6 @@ namespace D3D11On12
         Device *pDevice = Device::CastFrom(hDevice);
 
         UINT commandListTypeMask = Device::CommandListTypeMask(pCreateQuery->ContextType);
-
         std::unique_ptr<D3D12TranslationLayer::Async> spAsync;
         switch (pCreateQuery->Query)
         {
@@ -163,7 +162,7 @@ namespace D3D11On12
         case D3D11DDI_QUERY_STREAMOVERFLOWPREDICATE_STREAM0:
         case D3D11DDI_QUERY_STREAMOVERFLOWPREDICATE_STREAM1:
         case D3D11DDI_QUERY_STREAMOVERFLOWPREDICATE_STREAM2:
-        case D3D11DDI_QUERY_STREAMOVERFLOWPREDICATE_STREAM3: 
+        case D3D11DDI_QUERY_STREAMOVERFLOWPREDICATE_STREAM3:
             spAsync.reset(new D3D12TranslationLayer::Query(&pDevice->GetImmediateContextNoFlush(), ConvertQueryType(pCreateQuery->Query), commandListTypeMask));
             break;
         default:

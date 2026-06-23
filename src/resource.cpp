@@ -4,50 +4,22 @@
 #include "../../../umd/scorpi_umd_allocation.h"
 #include "../../../umd/scorpi_umd_log.h"
 
-extern "C" void ScorpiUmdD3D12SetDisplayableResourceCreateScope(BOOL enable);
-
 namespace D3D11On12
 {
-    static constexpr UINT D3D11On12_RESOURCE_MISC_SHARED_DISPLAYABLE = 0x100000;
-    static constexpr UINT D3D11On12_RESOURCE_MISC_SHARED_EXCLUSIVE_WRITER = 0x200000;
-    static constexpr UINT D3D11On12_RESOURCE_MISC_NO_SHADER_ACCESS = 0x400000;
+    static constexpr UINT ScorpiD3D11ResourceMiscSharedDisplayable = 0x100000;
 
-    static UINT ConvertD3D11DDIResourceMiscFlags(UINT DDIMiscFlags)
+    static bool IsPresentBound(const D3D11DDIARG_CREATERESOURCE* pCreateResource)
     {
-        UINT MiscFlags = 0;
+        return pCreateResource != nullptr &&
+            (pCreateResource->BindFlags & D3D10_DDI_BIND_PRESENT) != 0;
+    }
 
-        if (DDIMiscFlags & D3D10_DDI_RESOURCE_MISC_SHARED)
-            MiscFlags |= D3D11_RESOURCE_MISC_SHARED;
-        if (DDIMiscFlags & 0x00000004)
-            MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;
-        if (DDIMiscFlags & D3D11_DDI_RESOURCE_MISC_DRAWINDIRECT_ARGS)
-            MiscFlags |= D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS;
-        if (DDIMiscFlags & D3D11_DDI_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS)
-            MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-        if (DDIMiscFlags & D3D11_DDI_RESOURCE_MISC_BUFFER_STRUCTURED)
-            MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
-        if (DDIMiscFlags & D3D11_DDI_RESOURCE_MISC_RESOURCE_CLAMP)
-            MiscFlags |= D3D11_RESOURCE_MISC_RESOURCE_CLAMP;
-        if (DDIMiscFlags & 0x00000100)
-            MiscFlags |= D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX;
-        if (DDIMiscFlags & 0x00000200)
-            MiscFlags |= D3D11_RESOURCE_MISC_GDI_COMPATIBLE;
-        if (DDIMiscFlags & D3D11_1DDI_RESOURCE_MISC_RESTRICTED_CONTENT)
-            MiscFlags |= D3D11_RESOURCE_MISC_RESTRICTED_CONTENT;
-        if (DDIMiscFlags & D3D11_1DDI_RESOURCE_MISC_RESTRICT_SHARED_RESOURCE_DRIVER)
-            MiscFlags |= D3D11_RESOURCE_MISC_RESTRICT_SHARED_RESOURCE_DRIVER;
-        if (DDIMiscFlags & D3DWDDM1_3DDI_RESOURCE_MISC_TILED)
-            MiscFlags |= D3D11_RESOURCE_MISC_TILED;
-        if (DDIMiscFlags & D3DWDDM1_3DDI_RESOURCE_MISC_TILE_POOL)
-            MiscFlags |= D3D11_RESOURCE_MISC_TILE_POOL;
-        if (DDIMiscFlags & D3DWDDM2_0DDI_RESOURCE_MISC_HW_PROTECTED)
-            MiscFlags |= D3D11_RESOURCE_MISC_HW_PROTECTED;
-        if (DDIMiscFlags & D3DWDDM2_0DDI_RESOURCE_MISC_DISPLAYABLE_SURFACE)
-            MiscFlags |= D3D11_RESOURCE_MISC_SHARED | D3D11On12_RESOURCE_MISC_SHARED_DISPLAYABLE;
-        if (DDIMiscFlags & D3DWDDM3_2DDI_RESOURCE_MISC_NO_SHADER_ACCESS)
-            MiscFlags |= D3D11On12_RESOURCE_MISC_NO_SHADER_ACCESS;
-
-        return MiscFlags;
+    static bool IsDisplayPathResource(
+        const D3D11DDIARG_CREATERESOURCE* pCreateResource)
+    {
+        return pCreateResource != nullptr &&
+            (pCreateResource->pPrimaryDesc != nullptr ||
+                IsPresentBound(pCreateResource));
     }
 
     static bool NeedsRuntimeShareAllocation(
@@ -63,71 +35,11 @@ namespace D3D11On12
             D3D11_RESOURCE_MISC_SHARED |
             D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX |
             D3D11_RESOURCE_MISC_SHARED_NTHANDLE |
-            D3D11On12_RESOURCE_MISC_SHARED_DISPLAYABLE;
+            ScorpiD3D11ResourceMiscSharedDisplayable;
 
         return pCreateResource->pPrimaryDesc != nullptr ||
-            (pCreateResource->BindFlags & D3D10_DDI_BIND_PRESENT) != 0 ||
+            IsPresentBound(pCreateResource) ||
             (miscFlags & ShareableMiscFlags) != 0;
-    }
-
-    static bool IsPresentBound(
-        const D3D11DDIARG_CREATERESOURCE* pCreateResource)
-    {
-        return pCreateResource != nullptr &&
-            (pCreateResource->BindFlags & D3D10_DDI_BIND_PRESENT) != 0;
-    }
-
-    static bool ShouldCreateBackendDisplayable(
-        const D3D11DDIARG_CREATERESOURCE* pCreateResource,
-        UINT miscFlags)
-    {
-        return pCreateResource != nullptr &&
-            (pCreateResource->pPrimaryDesc != nullptr ||
-                IsPresentBound(pCreateResource) ||
-                (miscFlags & D3D11On12_RESOURCE_MISC_SHARED_DISPLAYABLE) != 0);
-    }
-
-    class ScorpiDisplayableResourceCreateScope
-    {
-    public:
-        explicit ScorpiDisplayableResourceCreateScope(bool enable)
-            : m_enable(enable)
-        {
-            if (m_enable)
-            {
-                ScorpiUmdD3D12SetDisplayableResourceCreateScope(TRUE);
-            }
-        }
-
-        ~ScorpiDisplayableResourceCreateScope()
-        {
-            if (m_enable)
-            {
-                ScorpiUmdD3D12SetDisplayableResourceCreateScope(FALSE);
-            }
-        }
-
-        ScorpiDisplayableResourceCreateScope(
-            const ScorpiDisplayableResourceCreateScope&) = delete;
-        ScorpiDisplayableResourceCreateScope& operator=(
-            const ScorpiDisplayableResourceCreateScope&) = delete;
-
-    private:
-        bool m_enable;
-    };
-
-    static bool ShouldLogResourceCreate(
-        const D3D11DDIARG_CREATERESOURCE* pCreateResource,
-        UINT convertedMiscFlags)
-    {
-        UNREFERENCED_PARAMETER(convertedMiscFlags);
-
-        if (pCreateResource == nullptr || pCreateResource->pMipInfoList == nullptr)
-        {
-            return true;
-        }
-
-        return true;
     }
 
     static D3DDDIFORMAT ConvertDxgiFormatToD3DFormat(DXGI_FORMAT format)
@@ -147,6 +59,8 @@ namespace D3D11On12
     {
         switch (format)
         {
+        case DXGI_FORMAT_A8_UNORM:
+            return 1;
         case DXGI_FORMAT_B8G8R8A8_UNORM:
         case DXGI_FORMAT_R8G8B8A8_UNORM:
             return 4;
@@ -170,6 +84,7 @@ namespace D3D11On12
 
         if (pDevice == nullptr ||
             pCreateResource == nullptr ||
+            pCreateResource->pMipInfoList == nullptr ||
             !NeedsRuntimeShareAllocation(pCreateResource, miscFlags) ||
             hRTResource.handle == nullptr ||
             pDevice->GetKernelCallbacks() == nullptr ||
@@ -185,6 +100,7 @@ namespace D3D11On12
         {
             return E_INVALIDARG;
         }
+
         const UINT pitch = width * bytesPerPixel;
         if (height > MAXUINT_PTR / pitch)
         {
@@ -197,7 +113,7 @@ namespace D3D11On12
         privateData.Kind = pCreateResource->pPrimaryDesc != nullptr ?
             ScorpiUmdAllocationKindSharedPrimary :
             (IsPresentBound(pCreateResource) ?
-                ScorpiUmdAllocationKindGdi :
+                ScorpiUmdAllocationKindPresent :
                 ScorpiUmdAllocationKindShadow);
         privateData.Width = width;
         privateData.Height = height;
@@ -207,7 +123,9 @@ namespace D3D11On12
         privateData.VidPnSourceId = pCreateResource->pPrimaryDesc != nullptr ?
             pCreateResource->pPrimaryDesc->VidPnSourceId :
             0;
-        privateData.BackendDisplayable = IsPresentBound(pCreateResource) ? 1u : 0u;
+        privateData.UseVideoMemory = IsDisplayPathResource(pCreateResource) ?
+            1u :
+            0u;
         privateData.CpuVisible = 0;
 
         D3DDDI_ALLOCATIONINFO2 allocationInfo = {};
@@ -348,12 +266,7 @@ namespace D3D11On12
             ((pCreateResource->BindFlags & D3D10_DDI_BIND_RENDER_TARGET) ? D3D11_BIND_RENDER_TARGET : 0) |
             ((pCreateResource->BindFlags & D3D10_DDI_BIND_SHADER_RESOURCE) ? D3D11_BIND_SHADER_RESOURCE : 0) |
             ((pCreateResource->BindFlags & D3D11_DDI_BIND_UNORDERED_ACCESS) ? D3D11_BIND_UNORDERED_ACCESS : 0);
-        createArgs.m_flags11.CPUAccessFlags |= pCreateResource->MapFlags;
-        createArgs.m_flags11.MiscFlags |= ConvertD3D11DDIResourceMiscFlags(pCreateResource->MiscFlags);
-        if (createArgs.m_flags11.StructureByteStride == 0)
-        {
-            createArgs.m_flags11.StructureByteStride = pCreateResource->ByteStride;
-        }
+
         createArgs.m_desc12.Width = pCreateResource->pMipInfoList->TexelWidth;
         createArgs.m_desc12.Height = pCreateResource->pMipInfoList->TexelHeight;
         createArgs.m_desc12.DepthOrArraySize = static_cast<UINT16>(
@@ -362,33 +275,6 @@ namespace D3D11On12
         createArgs.m_desc12.Format = pCreateResource->Format;
         createArgs.m_desc12.MipLevels = static_cast<UINT16>(pCreateResource->MipLevels);
         createArgs.m_desc12.SampleDesc = pCreateResource->SampleDesc;
-
-        if (ShouldLogResourceCreate(pCreateResource, createArgs.m_flags11.MiscFlags))
-        {
-            Dbg(
-                "D3D11On12 CreateResource: hResource=%p rt=%p dim=%u "
-                "%I64ux%u depthOrArray=%u mips=%u format=%u usage=%u "
-                "bind=0x%08x bind11=0x%08x misc=0x%08x misc11=0x%08x "
-                "map=0x%08x primary=%u present=%u primaryVidPn=%u\n",
-                hResource.pDrvPrivate,
-                hRTResource.handle,
-                pCreateResource->ResourceDimension,
-                static_cast<UINT64>(pCreateResource->pMipInfoList->TexelWidth),
-                pCreateResource->pMipInfoList->TexelHeight,
-                createArgs.m_desc12.DepthOrArraySize,
-                pCreateResource->MipLevels,
-                pCreateResource->Format,
-                pCreateResource->Usage,
-                pCreateResource->BindFlags,
-                createArgs.m_flags11.BindFlags,
-                pCreateResource->MiscFlags,
-                createArgs.m_flags11.MiscFlags,
-                pCreateResource->MapFlags,
-                pCreateResource->pPrimaryDesc != nullptr ? 1u : 0u,
-                IsPresentBound(pCreateResource) ? 1u : 0u,
-                pCreateResource->pPrimaryDesc != nullptr ?
-                    pCreateResource->pPrimaryDesc->VidPnSourceId : 0xffffffffu);
-        }
 
         if (pCreateResource->ResourceDimension != D3D10DDIRESOURCE_BUFFER)
         {
@@ -411,11 +297,11 @@ namespace D3D11On12
         }
         createArgs.m_heapDesc.Flags = CD3DX11ON12_HEAP_DESC_FROM11::ConvertD3D11MiscFlags(createArgs.m_flags11.MiscFlags);
 
-        if (pCreateResource->pPrimaryDesc || IsPresentBound(pCreateResource))
+        if (IsDisplayPathResource(pCreateResource))
         {
-            createArgs.m_heapDesc.Flags |=
-                D3D12_HEAP_FLAG_ALLOW_DISPLAY | D3D12_HEAP_FLAG_SHARED;
+            createArgs.m_heapDesc.Flags |= D3D12_HEAP_FLAG_ALLOW_DISPLAY;
         }
+
         createArgs.m_heapDesc.Flags |= D3D12_HEAP_FLAG_CREATE_NOT_RESIDENT;
 
         switch (pCreateResource->ResourceDimension)
@@ -444,13 +330,12 @@ namespace D3D11On12
                         createArgs.m_desc12.Format = DXGI_FORMAT_NV12; 
                     }
 
-                    if ((createArgs.m_flags11.MiscFlags & D3D11On12_RESOURCE_MISC_SHARED_DISPLAYABLE) ||
-                        IsPresentBound(pCreateResource))
+#define D3D11_RESOURCE_MISC_SHARED_DISPLAYABLE static_cast<D3D11_RESOURCE_MISC_FLAG>(0x100000)
+#define D3D11_RESOURCE_MISC_SHARED_EXCLUSIVE_WRITER static_cast<D3D11_RESOURCE_MISC_FLAG>(0x200000)
+                    if (createArgs.m_flags11.MiscFlags & D3D11_RESOURCE_MISC_SHARED_DISPLAYABLE)
                     {
-                        createArgs.m_heapDesc.Flags |=
-                            D3D12_HEAP_FLAG_ALLOW_DISPLAY |
-                            D3D12_HEAP_FLAG_SHARED;
-                        if (!(createArgs.m_flags11.MiscFlags & D3D11On12_RESOURCE_MISC_SHARED_EXCLUSIVE_WRITER))
+                        createArgs.m_heapDesc.Flags |= D3D12_HEAP_FLAG_ALLOW_DISPLAY;
+                        if (!(createArgs.m_flags11.MiscFlags & D3D11_RESOURCE_MISC_SHARED_EXCLUSIVE_WRITER))
                         {
                             createArgs.m_desc12.Flags |= D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
                         }
@@ -538,10 +423,6 @@ namespace D3D11On12
                 throw;
             }
         };
-        ScorpiDisplayableResourceCreateScope scorpiDisplayableScope(
-            ShouldCreateBackendDisplayable(
-                pCreateResource,
-                createArgs.m_flags11.MiscFlags));
         auto spUnderlyingResource = CreateAndRetry();
 
         // Check if we're supposed to be creating a shared resource
@@ -604,9 +485,7 @@ namespace D3D11On12
             createArgs.m_flags11.MiscFlags,
             hRTResource,
             &runtimeAllocation));
-
-        if (runtimeAllocation != 0 ||
-            ShouldLogResourceCreate(pCreateResource, createArgs.m_flags11.MiscFlags))
+        if (runtimeAllocation != 0)
         {
             Dbg(
                 "D3D11On12 CreateResource: runtime allocation=0x%08x "
@@ -620,10 +499,19 @@ namespace D3D11On12
 
         // No more exceptions
         auto pResource = new (hResource.pDrvPrivate) Resource(*pDevice, spUnderlyingResource.release(), true /*ownsResource*/);
-        pResource->SetRuntimeAllocation(runtimeAllocation);
+        pResource->SetRuntimeAllocation(runtimeAllocation, runtimeAllocation != 0);
+        pResource->SetDirectFlipDesc(
+            createArgs.m_desc12.Dimension,
+            createArgs.m_desc12.Width,
+            createArgs.m_desc12.Height,
+            createArgs.m_desc12.Format);
         if (pCreateResource->pPrimaryDesc)
         {
             pResource->m_VidPnSourceId = pCreateResource->pPrimaryDesc->VidPnSourceId;
+        }
+        else if (IsPresentBound(pCreateResource))
+        {
+            pResource->m_VidPnSourceId = 0;
         }
         D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, S_OK);
     }
@@ -638,22 +526,17 @@ namespace D3D11On12
         createArgs.m_flags11 = pDevice->GetAdapter()->m_Callbacks.GetResourceFlags(hResource, &createArgs.m_bTriggerDeferredWaits);
 
         Dbg(
-            "D3D11On12 OpenResource: hResource=%p hKMResource=%p private=%p "
-            "privateSize=%u flags bind=0x%08x misc=0x%08x\n",
+            "D3D11On12 OpenResource: resource=%p hKM=0x%08x "
+            "allocs=%u private=%p privateSize=%u flags bind=0x%08x "
+            "cpu=0x%08x misc=0x%08x\n",
             hResource.pDrvPrivate,
             pOpenResource->hKMResource.handle,
+            pOpenResource->NumAllocations,
             pOpenResource->pPrivateDriverData,
             pOpenResource->PrivateDriverDataSize,
             createArgs.m_flags11.BindFlags,
+            createArgs.m_flags11.CPUAccessFlags,
             createArgs.m_flags11.MiscFlags);
-
-        if (pOpenResource->pPrivateDriverData == nullptr ||
-            pOpenResource->PrivateDriverDataSize !=
-                D3D12TranslationLayer::SharedResourceHelpers::
-                    cPrivateResourceDriverDataSize)
-        {
-            ThrowFailure(E_INVALIDARG);
-        }
 
         D3D12TranslationLayer::ResourceInfo resInfo;
         pDevice->GetSharedResourceHelpers().QueryResourceInfoFromKMTHandle(pOpenResource->hKMResource.handle, nullptr, &resInfo);
@@ -668,18 +551,6 @@ namespace D3D11On12
             createArgs.m_heapDesc = CD3DX12_HEAP_DESC(0, resInfo.Resource.m_HeapProps, 0, resInfo.Resource.m_HeapFlags);
         }
 
-        Dbg(
-            "D3D11On12 OpenResource: info type=%u dim=%u %I64ux%u "
-            "depthOrArray=%u mips=%u format=%u heapFlags=0x%08x\n",
-            resInfo.m_Type,
-            createArgs.m_desc12.Dimension,
-            static_cast<UINT64>(createArgs.m_desc12.Width),
-            createArgs.m_desc12.Height,
-            createArgs.m_desc12.DepthOrArraySize,
-            createArgs.m_desc12.MipLevels,
-            createArgs.m_desc12.Format,
-            createArgs.m_heapDesc.Flags);
-
         PropagateToAppResourceDesc(D3D11_USAGE_DEFAULT, createArgs);
 
         auto spUnderlyingResource = pDevice->GetSharedResourceHelpers().OpenResourceFromKmtHandle(
@@ -690,7 +561,21 @@ namespace D3D11On12
             D3D12_RESOURCE_STATE_COMMON);
 
         // No more exceptions
-        new (hResource.pDrvPrivate) Resource(*pDevice, spUnderlyingResource.release(), true /*ownsResource*/);
+        auto pResource = new (hResource.pDrvPrivate) Resource(
+            *pDevice,
+            spUnderlyingResource.release(),
+            true /*ownsResource*/);
+        pResource->SetRuntimeAllocation(
+            pOpenResource->NumAllocations != 0 &&
+                pOpenResource->pOpenAllocationInfo != nullptr ?
+            pOpenResource->pOpenAllocationInfo[0].hAllocation :
+            0,
+            false);
+        pResource->SetDirectFlipDesc(
+            createArgs.m_desc12.Dimension,
+            createArgs.m_desc12.Width,
+            createArgs.m_desc12.Height,
+            createArgs.m_desc12.Format);
         D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, S_OK);
     }
 
@@ -699,7 +584,14 @@ namespace D3D11On12
         D3D11on12_DDI_ENTRYPOINT_START();
         auto pDevice = DeviceDeferred::CastFrom(hDevice);
         Resource* pBaseResource = Resource::CastFrom(MAKE_D3D10DDI_HRESOURCE(hRTResource.handle));
-        new (hResource.pDrvPrivate) Resource(*pDevice->m_pBaseDevice, pBaseResource->ImmediateResource(), false /*ownsResource*/);
+        auto pResource = new (hResource.pDrvPrivate) Resource(*pDevice->m_pBaseDevice, pBaseResource->ImmediateResource(), false /*ownsResource*/);
+        pResource->SetRuntimeAllocation(pBaseResource->RuntimeAllocation(), false);
+        pResource->SetDirectFlipDesc(
+            pBaseResource->DirectFlipDimension(),
+            pBaseResource->DirectFlipWidth(),
+            pBaseResource->DirectFlipHeight(),
+            pBaseResource->DirectFlipFormat());
+        pResource->m_VidPnSourceId = pBaseResource->m_VidPnSourceId;
         D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, S_OK);
     }
 
@@ -708,8 +600,11 @@ namespace D3D11On12
         D3D11on12_DDI_ENTRYPOINT_START();
         Device* pDevice = Device::CastFrom(hDevice);
         Resource* pResource = Resource::CastFrom(hResource);
-        ReleaseRuntimeResource(pDevice, pResource->RuntimeAllocation());
-        pResource->SetRuntimeAllocation(0);
+        if (pResource != nullptr && pResource->OwnsRuntimeAllocation())
+        {
+            ReleaseRuntimeResource(pDevice, pResource->RuntimeAllocation());
+            pResource->SetRuntimeAllocation(0, false);
+        }
         pResource->~Resource();
         D3D11on12_DDI_ENTRYPOINT_END_AND_REPORT_HR(hDevice, S_OK);
     }

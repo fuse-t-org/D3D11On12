@@ -89,10 +89,41 @@ namespace D3D11On12
     private:
         D3D12TranslationLayer::BatchedResource m_UnderlyingResource;
         D3DKMT_HANDLE m_RuntimeAllocation = 0;
+        bool m_OwnsRuntimeAllocation = false;
 
     public:
-        void SetRuntimeAllocation(D3DKMT_HANDLE allocation) noexcept { m_RuntimeAllocation = allocation; }
+        void SetRuntimeAllocation(D3DKMT_HANDLE allocation, bool ownsAllocation = false) noexcept
+        {
+            m_RuntimeAllocation = allocation;
+            m_OwnsRuntimeAllocation = ownsAllocation;
+        }
         D3DKMT_HANDLE RuntimeAllocation() const noexcept { return m_RuntimeAllocation; }
+        bool OwnsRuntimeAllocation() const noexcept { return m_OwnsRuntimeAllocation; }
+        void SetDirectFlipDesc(
+            D3D12_RESOURCE_DIMENSION dimension,
+            UINT64 width,
+            UINT height,
+            DXGI_FORMAT format) noexcept
+        {
+            m_DirectFlipDimension = dimension;
+            m_DirectFlipWidth = width;
+            m_DirectFlipHeight = height;
+            m_DirectFlipFormat = format;
+        }
+        D3D12_RESOURCE_DIMENSION DirectFlipDimension() const noexcept
+        {
+            return m_DirectFlipDimension;
+        }
+        UINT64 DirectFlipWidth() const noexcept { return m_DirectFlipWidth; }
+        UINT DirectFlipHeight() const noexcept { return m_DirectFlipHeight; }
+        DXGI_FORMAT DirectFlipFormat() const noexcept { return m_DirectFlipFormat; }
         UINT m_VidPnSourceId = D3DDDI_ID_UNINITIALIZED;
+
+    private:
+        D3D12_RESOURCE_DIMENSION m_DirectFlipDimension =
+            D3D12_RESOURCE_DIMENSION_UNKNOWN;
+        UINT64 m_DirectFlipWidth = 0;
+        UINT m_DirectFlipHeight = 0;
+        DXGI_FORMAT m_DirectFlipFormat = DXGI_FORMAT_UNKNOWN;
     };
 };
