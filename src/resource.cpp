@@ -8,18 +8,18 @@ namespace D3D11On12
 {
     static constexpr UINT ScorpiD3D11ResourceMiscSharedDisplayable = 0x100000;
 
-    static bool IsPresentBound(const D3D11DDIARG_CREATERESOURCE* pCreateResource)
+    static bool IsScorpiSharedDisplayable(UINT miscFlags)
     {
-        return pCreateResource != nullptr &&
-            (pCreateResource->BindFlags & D3D10_DDI_BIND_PRESENT) != 0;
+        return (miscFlags & ScorpiD3D11ResourceMiscSharedDisplayable) != 0;
     }
 
-    static bool IsDisplayPathResource(
-        const D3D11DDIARG_CREATERESOURCE* pCreateResource)
+    static bool IsScorpiDisplayPathResource(
+        const D3D11DDIARG_CREATERESOURCE* pCreateResource,
+        UINT miscFlags)
     {
         return pCreateResource != nullptr &&
             (pCreateResource->pPrimaryDesc != nullptr ||
-                IsPresentBound(pCreateResource));
+                IsScorpiSharedDisplayable(miscFlags));
     }
 
     static bool NeedsRuntimeShareAllocation(
@@ -37,8 +37,7 @@ namespace D3D11On12
             D3D11_RESOURCE_MISC_SHARED_NTHANDLE |
             ScorpiD3D11ResourceMiscSharedDisplayable;
 
-        return pCreateResource->pPrimaryDesc != nullptr ||
-            IsPresentBound(pCreateResource) ||
+        return IsScorpiDisplayPathResource(pCreateResource, miscFlags) ||
             (miscFlags & ShareableMiscFlags) != 0;
     }
 
@@ -107,12 +106,15 @@ namespace D3D11On12
             return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
         }
 
+        const bool displayPathResource =
+            IsScorpiDisplayPathResource(pCreateResource, miscFlags);
+
         ScorpiUmdAllocationPrivateData privateData = {};
         privateData.Magic = SCORPI_RENDER_ALLOCATION_MAGIC;
         privateData.Version = SCORPI_RENDER_ALLOCATION_VERSION;
         privateData.Kind = pCreateResource->pPrimaryDesc != nullptr ?
             ScorpiUmdAllocationKindSharedPrimary :
-            (IsPresentBound(pCreateResource) ?
+            (IsScorpiSharedDisplayable(miscFlags) ?
                 ScorpiUmdAllocationKindPresent :
                 ScorpiUmdAllocationKindShadow);
         privateData.Width = width;
@@ -123,7 +125,7 @@ namespace D3D11On12
         privateData.VidPnSourceId = pCreateResource->pPrimaryDesc != nullptr ?
             pCreateResource->pPrimaryDesc->VidPnSourceId :
             0;
-        privateData.UseVideoMemory = IsDisplayPathResource(pCreateResource) ?
+        privateData.UseVideoMemory = displayPathResource ?
             1u :
             0u;
         privateData.CpuVisible = 0;
@@ -297,7 +299,7 @@ namespace D3D11On12
         }
         createArgs.m_heapDesc.Flags = CD3DX11ON12_HEAP_DESC_FROM11::ConvertD3D11MiscFlags(createArgs.m_flags11.MiscFlags);
 
-        if (IsDisplayPathResource(pCreateResource))
+        if (IsScorpiDisplayPathResource(pCreateResource, createArgs.m_flags11.MiscFlags))
         {
             createArgs.m_heapDesc.Flags |= D3D12_HEAP_FLAG_ALLOW_DISPLAY;
         }
@@ -509,7 +511,7 @@ namespace D3D11On12
         {
             pResource->m_VidPnSourceId = pCreateResource->pPrimaryDesc->VidPnSourceId;
         }
-        else if (IsPresentBound(pCreateResource))
+        else if (IsScorpiSharedDisplayable(createArgs.m_flags11.MiscFlags))
         {
             pResource->m_VidPnSourceId = 0;
         }
